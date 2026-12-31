@@ -324,13 +324,10 @@ textarea{width:100%;min-height:90px;border-radius:10px;border:2px solid var(--li
     <button id="navMus" aria-label="背景音樂開關" title="背景音樂" aria-pressed="false">音樂</button>
     <button id="navMap" hidden aria-label="回城市地圖">地圖</button>
     <button id="navFree" aria-label="訓練場">訓練場</button>
-    <button id="navClass" aria-label="課堂">課堂</button>
     <button id="navWin" hidden aria-label="通關證書">證書</button>
     <button id="navMe" aria-label="紀錄">紀錄</button>
-    <button id="navTeacher" aria-label="教師">教師</button>
   </nav>
   <span class="who" id="whoTxt"></span>
-  <div class="classbar" id="classBar" hidden></div>
 </header>
 <div class="hazard" aria-hidden="true"></div>
 
@@ -694,7 +691,7 @@ function newRec(name){
     missions:{},
     mis:{static_eq_max:0,no_friction_rest:0,weight_no_effect:0,must_increase:0,dir_fixed:0,f_equals_F:0},
     con:{static_varies:null,fsmax_critical:null,fs_vs_fk:null,us_gt_uk:null,weight_N:null,direction:null,graph:null},
-    texts:[], ach:[], breaks:[], kin:[], mu:{}, exit:null, unlocked:false};
+    texts:[], ach:[], breaks:[], kin:[], mu:{}, exit:null};
 }
 let REC = null;
 const DATA = {logs:[], breaks:[]};   // 本次開啟的完整實驗紀錄（記憶體）
@@ -1716,7 +1713,7 @@ const DIST=[                    // 位置對應 AI 生成的島嶼地圖
 const CORE={x:470,y:300};
 const energy=()=>Math.round(MISSIONS.filter(m=>REC&&REC.missions[m.id]&&REC.missions[m.id].done).length/MISSIONS.length*100);
 function updateEnergy(){ const e=energy(); const nw=$('#navWin'); if(nw) nw.hidden=!allDone(); $('#energyBar').style.width=e+'%'; $('#energyTxt').textContent=e+'%'; }
-const unlocked=i=>REC.unlocked||i===0||!!(REC.missions[MISSIONS[i-1].id]&&REC.missions[MISSIONS[i-1].id].done);
+const unlocked=i=>i===0||!!(REC.missions[MISSIONS[i-1].id]&&REC.missions[MISSIONS[i-1].id].done);
 function renderMap(){
   const e=energy();
   // 城市底圖：英雄能量越高，地圖顏色越飽和（城市恢復）
@@ -1764,7 +1761,7 @@ function showScreen(w){
 }
 
 /* =========================================================
-   11. 覆蓋視窗：我的紀錄、教師模式、課堂模式、Exit Ticket
+   11. 覆蓋視窗：我的紀錄、Exit Ticket
    ========================================================= */
 let ovReturn=null;
 function openOv(html){ ovReturn=document.activeElement; $('#ovBody').innerHTML=html; $('#ov').hidden=false; setTimeout(()=>{ const f=$('#ovBody').querySelector('button,input,textarea'); (f||$('#ovClose')).focus(); },30); }
@@ -1807,81 +1804,6 @@ function login(id){
   REC=DB.students[id]; DB.current=id; save(); closeOv();
   $('#whoTxt').textContent=REC.name;
   MS=null; $('#feed').innerHTML=''; showScreen('map');
-}
-
-/* ---------- 教師模式 ---------- */
-function allRecords(){
-  const map={}; Object.values(DB.students).forEach(r=>map[r.id]=r);
-  (DB.imported||[]).forEach(r=>{ if(!map[r.id]||(r.updated||0)>(map[r.id].updated||0)) map[r.id]=r; });
-  return Object.values(map);
-}
-const MISN={static_eq_max:'誤認「靜摩擦力永遠等於最大靜摩擦力」',no_friction_rest:'誤認「物體不動就沒有摩擦力」',weight_no_effect:'誤認「重量不影響最大靜摩擦力」',must_increase:'誤認「滑動中必須持續增加外力」',dir_fixed:'誤認「摩擦力方向永遠朝同一邊」',f_equals_F:'誤認「摩擦力永遠等於外力」',balance_pair:'混淆「二力平衡」與「作用力反作用力」',area_matters:'誤認「接觸面積影響最大靜摩擦力」',feet_none:'忽略「英雄腳底也需要摩擦力」'};
-function openTeacher(tab='class'){
-  const R=allRecords(), n=R.length;
-  const cnt=(k,v=true)=>R.filter(r=>r.con&&r.con[k]===v).length, ans=k=>R.filter(r=>r.con&&r.con[k]!==null&&r.con[k]!==undefined).length;
-  const misc=Object.keys(MISN).map(k=>({k,c:R.filter(r=>r.mis&&r.mis[k]>0).length})).sort((a,b)=>b.c-a.c);
-  const metrics=[['理解「靜摩擦力會隨外力改變」','static_varies'],['知道「最大靜摩擦力是開始滑動前的臨界值」','fsmax_critical'],['能區分最大靜摩擦力與動摩擦力','fs_vs_fk'],['理解最大靜摩擦力 > 動摩擦力（各種表面）','us_gt_uk'],['理解正向力越大最大靜摩擦力越大','weight_N'],['能判斷摩擦力方向','direction'],['能讀懂摩擦力圖（靜摩擦力／最大靜摩擦力／動摩擦力）','graph']];
-  let sumTxt;
-  if(!n) sumTxt='目前沒有任何學生資料。請學生在「紀錄」複製紀錄碼，貼到「匯入紀錄碼」。';
-  else {
-    const parts=[`共 ${n} 位學生的資料（本機 ${Object.keys(DB.students).length} 位、匯入 ${(DB.imported||[]).length} 筆）。`];
-    metrics.forEach(([t,k])=>{ const a=ans(k); if(a) parts.push(`${t}：第一次就答對 ${cnt(k)}/${a} 位（已作答者）。`); });
-    const top=misc.filter(m=>m.c>0); if(top.length) parts.push(`最常出現的錯誤概念是${MISN[top[0].k]}（${top[0].c} 位）。`); else parts.push('目前資料中沒有記錄到錯誤概念。');
-    const pend=R.reduce((t,r)=>t+(r.texts||[]).filter(x=>x.ok===false).length+((r.exit&&r.exit.texts)||[]).filter(x=>x.ok===false).length,0); if(pend) parts.push(`有 ${pend} 筆簡答被標記為「待檢閱」（內容沒有同時說明現象與原因）。`);
-    const ex=R.filter(r=>r.exit); if(ex.length) parts.push(`已繳交 Exit Ticket ${ex.length} 位，自動評分平均 ${r2(ex.reduce((t,r)=>t+r.exit.score,0)/ex.length)}/${ex[0].exit.max}。`);
-    if(top.length&&top[0].k==='static_eq_max') parts.push('建議：下一堂課先用「預測 → 實驗」再做一次 5、10、15 N 的靜摩擦測量。');
-    sumTxt=parts.join('');
-  }
-  const tabs=`<div class="tabs" role="tablist"><button data-t="class" aria-selected="${tab==='class'}">班級分析</button><button data-t="stu" aria-selected="${tab==='stu'}">學生紀錄</button><button data-t="imp" aria-selected="${tab==='imp'}">匯入紀錄碼</button><button data-t="set" aria-selected="${tab==='set'}">設定</button></div>`;
-  let body='';
-  if(tab==='class'){
-    body=`<div class="summary"><b>AI 班級摘要</b>（只根據實際紀錄產生）<br>${esc(sumTxt)}</div>
-      <h3>概念理解（第一次就答對／已作答者）</h3>${metrics.map(([t,k])=>{ const a=ans(k), c=cnt(k); return `<div class="metric"><span>${t}<div class="bar"><i style="width:${a?c/a*100:0}%"></i></div></span><b class="num">${a?c+' / '+a:'尚無資料'}</b></div>`; }).join('')}
-      <h3>常見錯誤概念（出現過的人數）</h3>${misc.map(m=>`<div class="metric"><span>${MISN[m.k]}<div class="bar"><i style="width:${n?m.c/n*100:0}%;background:#E03A48"></i></div></span><b class="num">${m.c} / ${n}</b></div>`).join('')}`;
-  } else if(tab==='stu'){
-    body=`<div class="tblw"><table><thead><tr><th>學生</th><th>完成任務</th><th>測量</th><th>突破</th><th>精準臨界值</th><th>重量實驗</th><th>表面實驗</th><th>提示</th><th>答錯</th><th>錯誤概念</th><th>Exit</th></tr></thead><tbody>
-      ${R.map(r=>{ const sm=summary(r); const mc=Object.keys(MISN).filter(k=>r.mis&&r.mis[k]>0).length; return `<tr><td>${esc(r.name)}</td><td class="n">${MISSIONS.filter(m=>r.missions[m.id]&&r.missions[m.id].done).length}/6</td><td class="n">${r.stats.experiments}</td><td class="n">${r.stats.breaks}</td><td class="n">${sm.precise}</td><td class="n">${sm.masses.length} 種質量</td><td class="n">${sm.surfaces.length} 種表面</td><td class="n">${r.stats.hints}</td><td class="n">${r.stats.wrong}</td><td class="n">${mc}</td><td class="n">${r.exit?r.exit.score+'/'+r.exit.max:'—'}</td></tr>`; }).join('')||'<tr><td colspan="11">尚無資料</td></tr>'}
-      </tbody></table></div>
-      <h3>學生文字回答</h3>${R.flatMap(r=>(r.texts||[]).concat(r.exit?r.exit.texts||[]:[]).map(t=>`<p style="font-size:14px;margin:4px 0"><b>${esc(r.name)}</b>｜${esc(t.q)}${t.ok===false?' <span style="color:#C92A38;font-weight:700">待檢閱</span>':''}<br>${esc(t.a)}</p>`)).join('')||'<p class="cap">尚無文字回答</p>'}`;
-  } else if(tab==='imp'){
-    body=`<p class="cap">貼上紀錄碼，一行一個。</p><textarea id="impTa" placeholder="FF1:..."></textarea>
-      <div class="mfoot"><button class="btn primary" id="impBtn">匯入</button><button class="btn" id="impClr">清除所有匯入紀錄</button></div><p id="impRes" class="cap"></p>`;
-  } else {
-    body=`<div class="fld"><label class="chk"><input type="checkbox" id="unlk" ${REC.unlocked?'checked':''}> 目前學生（${esc(REC.name)}）解鎖全部關卡</label></div>
-      <div class="mfoot"><button class="btn" id="resetStu">重設目前學生的進度</button></div><p class="cap">紀錄只存在這台裝置的瀏覽器中。</p>`;
-  }
-  openOv(`<h2 id="ovTitle">TEACHER MODE</h2>${tabs}${body}`);
-  $('#ovBody').querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>openTeacher(b.dataset.t));
-  if(tab==='imp'){
-    $('#impBtn').onclick=()=>{ let ok=0,bad=0; $('#impTa').value.split(/\s+/).filter(Boolean).forEach(line=>{ try{ if(!line.startsWith('FF1:')) throw 0; const r=JSON.parse(b64d(line.slice(4))); if(!r.id||!r.name||!r.stats) throw 0; DB.imported=(DB.imported||[]).filter(x=>x.id!==r.id); DB.imported.push(r); ok++; }catch(e){ bad++; } }); save(); $('#impRes').textContent=`匯入成功 ${ok} 筆${bad?`，${bad} 筆格式錯誤`:''}。`; };
-    $('#impClr').onclick=()=>{ DB.imported=[]; save(); $('#impRes').textContent='已清除。'; };
-  }
-  if(tab==='set'){
-    $('#unlk').onchange=e=>{ REC.unlocked=e.target.checked; save(); renderMap(); };
-    $('#resetStu').onclick=async()=>{ if(!await askConfirm(`確定重設「${REC.name}」的所有進度？`,'這會清除所有任務、星星與數據紀錄，無法復原。','重設進度')) return; const r=newRec(REC.name); r.id=REC.id; DB.students[r.id]=r; REC=r; save(); closeOv(); showScreen('map'); };
-  }
-}
-
-/* ---------- 課堂模式 ---------- */
-const PLANS={20:[3,5,4,4,2,2],30:[4,7,6,6,3,4],45:[5,10,10,10,5,5],50:[5,12,10,12,6,5]};
-const PHASES=['任務導入','Push Test 推力實驗','DATA LAB 數據分析','AI 科學探究','挑戰任務','EXIT TICKET'];
-function openClass(){
-  openOv(`<h2 id="ovTitle">CLASSROOM MODE</h2><p>選擇課堂長度，上方會出現階段計時器，最後一段自動開啟 Exit Ticket。</p>
-    <div class="mfoot">${Object.keys(PLANS).map(k=>`<button class="btn" data-min="${k}">${k} 分鐘</button>`).join('')}${DB.cls?'<button class="btn" id="clsStop">結束課堂模式</button>':''}</div>
-    <h3>45 分鐘範例</h3><p class="cap">${PHASES.map((p,i)=>PLANS[45][i]+' 分鐘：'+p).join('<br>')}</p>`);
-  $('#ovBody').querySelectorAll('[data-min]').forEach(b=>b.onclick=()=>{ DB.cls={start:Date.now(),dur:+b.dataset.min,exitOpened:false}; save(); closeOv(); tickClass(); });
-  if($('#clsStop')) $('#clsStop').onclick=()=>{ DB.cls=null; save(); closeOv(); tickClass(); };
-}
-function tickClass(){
-  const bar=$('#classBar');
-  if(!DB.cls){ bar.hidden=true; return; }
-  const plan=PLANS[DB.cls.dur], el=(Date.now()-DB.cls.start)/60000;
-  let acc=0, idx=plan.length; for(let i=0;i<plan.length;i++){ if(el<acc+plan[i]){ idx=i; break; } acc+=plan[i]; }
-  bar.hidden=false;
-  if(idx>=plan.length){ bar.innerHTML='<b>課堂結束</b><span class="ph"></span><button class="btn" id="cbX" style="padding:2px 10px">關閉</button>'; $('#cbX').onclick=()=>{DB.cls=null;save();tickClass();}; return; }
-  const left=Math.max(0,(acc+plan[idx]-el)*60), mm=Math.floor(left/60), ss=String(Math.floor(left%60)).padStart(2,'0');
-  bar.innerHTML=`<b>${PHASES[idx]}</b><span class="ph">${plan.map((_,i)=>`<i class="${i<idx?'done':i===idx?'on':''}"></i>`).join('')}</span><span class="num">${mm}:${ss}</span>`;
-  if(idx===5 && !DB.cls.exitOpened && REC){ DB.cls.exitOpened=true; save(); openExit(); }
 }
 
 /* ---------- Exit Ticket ---------- */
@@ -1960,11 +1882,9 @@ $('#navMap').onclick=()=>{ const b=$('#navMap');
   showScreen('map'); };
 $('#goMap').onclick=()=>{ if(REC) showScreen('map'); };
 $('#navFree').onclick=()=>{ if(REC) runMission(FREE); };
-$('#navClass').onclick=openClass;
 $('#navMe').onclick=()=>{ if(REC) openMe(); };
 $('#navWin').onclick=()=>{ if(allDone()) openWin(false); };
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!$('#win').hidden) $('#winX').click(); });
-$('#navTeacher').onclick=()=>{ if(REC) openTeacher(); };
 document.addEventListener('pointerdown',e=>{ SFX.init(); if(e.target.closest&&e.target.closest('button,.dist,.mcard')) SFX.play('click'); },true);
 document.addEventListener('keydown',()=>SFX.init(),{once:true});
 const syncSnd=()=>{ $('#navMus').setAttribute('aria-pressed',SFX.state.mus); $('#navSnd').setAttribute('aria-pressed',SFX.state.sfx); };
@@ -1975,7 +1895,6 @@ bindControls();
 applyArt();
 load();
 if(DB.current && DB.students[DB.current]) login(DB.current); else openLogin();
-setInterval(tickClass,1000);
 requestAnimationFrame(frame);
 })();
 </script>
